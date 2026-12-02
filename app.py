@@ -18,8 +18,9 @@ from werkzeug.security import generate_password_hash, check_password_hash
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or "dev-" + "change-me"
 db_url = os.environ.get("DATABASE_URL", "sqlite:///fayz.db")
-if db_url.startswith("postgres://"):
-    db_url = db_url.replace("postgres://", "postgresql://", 1)
+for _pfx in ("postgres://", "postgresql://"):
+    if db_url.startswith(_pfx):
+        db_url = "postgresql+psycopg2://" + db_url[len(_pfx):]
 app.config["SQLALCHEMY_DATABASE_URI"] = db_url
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
 app.config["MAX_CONTENT_LENGTH"] = 15 * 1024 * 1024

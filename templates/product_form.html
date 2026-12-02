@@ -1,102 +1,131 @@
-{% extends "base.html" %}{% block title %}{{ p.name if p else 'Новый товар' }}{% endblock %}{% block content %}
+{% extends "base.html" %}{% block title %}{{ p.name if p else 'Yangi mahsulot' }}{% endblock %}{% block content %}
 {% set src = p or copy %}
 <div class="row" style="margin-bottom:12px">
-  <a href="{{ url_for('products') }}" class="btn ghost sm">← Назад</a>
-  <h1 class="grow" style="margin:0">{{ 'Редактировать товар' if p else 'Новый товар' }}</h1>
+  <a href="{{ url_for('products') }}" class="btn ghost sm">← Orqaga</a>
+  <h1 class="grow" style="margin:0">{{ 'Mahsulotni tahrirlash' if p else 'Yangi mahsulot' }}</h1>
 </div>
 <form method="post" enctype="multipart/form-data" id="pf">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="grid g2" style="align-items:start">
+<div>
 <div class="card">
-  <div class="row" style="align-items:flex-start;margin-bottom:12px">
-    <label class="photo-prev" id="pp" title="Добавить фото">
-      {% if p and p.has_photo %}<img src="{{ url_for('photo', pid=p.id, v=p.photo_ver) }}">{% else %}📷{% endif %}
+  <div class="row" style="align-items:flex-start">
+    <label class="photo-prev" id="pp" title="Rasm qo‘shish">
+      {% if p and p.has_photo %}<img src="{{ url_for('photo', pid=p.id, v=p.photo_ver) }}">{% else %}<span>📷</span>{% endif %}
       <input type="file" name="photo" accept="image/*" hidden id="photo">
     </label>
     <div class="grow">
-      <div class="field"><label>Название *</label><input name="name" required value="{{ p.name if p else '' }}" placeholder="Например: Цемент М400" autofocus></div>
-      <div class="field"><label>Категория</label><input name="category" list="cats" value="{{ src.category if src else '' }}" placeholder="Цемент, Краски, Крепёж…">
+      <div class="field"><label>Nomi *</label><input name="name" required value="{{ p.name if p else '' }}" placeholder="Masalan: Sement M400" {{ '' if p else 'autofocus' }}></div>
+      <div class="field"><label>Kategoriya</label><input name="category" list="cats" value="{{ src.category if src else '' }}" placeholder="Sement, Bo‘yoq, Mix…">
         <datalist id="cats">{% for c in cats %}<option value="{{ c }}">{% endfor %}</datalist></div>
     </div>
   </div>
-  {% if p and p.has_photo %}<label class="small"><input type="checkbox" name="remove_photo" value="1"> удалить фото</label>{% endif %}
-  <div class="field"><label>Код / штрихкод (необязательно)</label><input name="code" value="{{ p.code if p else '' }}"></div>
-
-  <label>Как продаётся товар</label>
-  <div class="seg" id="kinds" style="flex-wrap:wrap;margin-bottom:12px">
-    {% for k,v in UNIT_KINDS.items() %}<button type="button" data-k="{{ k }}">{{ v.label }}</button>{% endfor %}
-    <button type="button" data-k="custom">Своё</button>
-  </div>
-  <input type="hidden" name="kind" id="kind" value="{{ src.kind if src else 'weight' }}">
-
-  <div class="grid g2">
-    <div class="field"><label>Базовая единица (учёт остатка)</label><input name="base_unit" id="base_unit" value="{{ src.base_unit if src else 'кг' }}"></div>
-    <div class="field"><label>Цена продажи за 1 <span class="bu"></span>, сум *</label><input name="price" id="price" inputmode="decimal" value="{{ (src.price|qty) if src else '' }}" required></div>
-    <div class="field"><label>Закупочная цена за 1 <span class="bu"></span></label><input name="cost" inputmode="decimal" value="{{ (src.cost|qty) if src else '' }}"></div>
-    <div class="field"><label>Мин. остаток (предупреждение)</label><input name="min_stock" inputmode="decimal" value="{{ (src.min_stock|qty) if src else '' }}"></div>
-    {% if not p %}<div class="field"><label>Начальный остаток, <span class="bu"></span></label><input name="stock" inputmode="decimal" placeholder="0"></div>{% endif %}
-  </div>
-  {% if p %}<div class="muted small">Остаток на складе: <b class="gold">{{ p.stock|qty }} {{ p.base_unit }}</b> — меняется через «Приход» и продажи.</div>{% endif %}
+  {% if p and p.has_photo %}<label class="small"><input type="checkbox" name="remove_photo" value="1"> rasmni o‘chirish</label>{% endif %}
+  <div class="field" style="margin-top:8px"><label>Kod / shtrix-kod (ixtiyoriy)</label><input name="code" value="{{ p.code if p else '' }}"></div>
 </div>
 
 <div class="card">
-  <h2>Единицы продажи</h2>
-  <div class="muted small" style="margin-bottom:10px">
-    Укажите, в чём можно продавать этот товар и сколько <b class="bu"></b> в одной такой единице.
-    Например, арматура (база кг): <b>шт = 8.5</b>, <b>м = 0.62</b>. Мешок цемента: <b>мешок = 50</b>.
-    Цену можно не указывать — посчитается автоматически.
+  <h2>1. Omborda nimada hisoblanadi?</h2>
+  <div class="muted small" style="margin-bottom:8px">Qoldiq shu birlikda saqlanadi. Sement uchun odatda <b>kg</b>, bo‘yoq uchun <b>dona</b>, armatura uchun <b>kg</b> yoki <b>m</b>.</div>
+  <div class="unit-btns" id="bases">
+    {% for b in BASE_CHOICES %}<button type="button" data-b="{{ b }}">{{ b }}</button>{% endfor %}
+    <input id="base_other" placeholder="boshqa…" style="width:110px;padding:7px 12px;border-radius:20px">
   </div>
-  <div class="unit-row muted small"><span>Название</span><span>Сколько <span class="bu"></span></span><span>Своя цена</span><span></span></div>
-  <div id="units"></div>
-  <div class="row">
-    <button type="button" class="btn sm" id="addUnit">＋ Единица</button>
-    <button type="button" class="btn sm ghost" data-add="шт">＋ шт</button>
-    <button type="button" class="btn sm ghost" data-add="м">＋ м</button>
-    <button type="button" class="btn sm ghost" data-add="мешок">＋ мешок</button>
-    <button type="button" class="btn sm ghost" data-add="пачка">＋ пачка</button>
-    <button type="button" class="btn sm ghost" data-add="лист">＋ лист</button>
+  <input type="hidden" name="base_unit" id="base_unit">
+</div>
+
+<div class="card">
+  <h2>2. Qanday birliklarda sotiladi?</h2>
+  <div id="stdbox"><div class="muted small" style="margin-bottom:6px">Avtomatik hisoblanadi — faqat belgilang:</div><div class="unit-btns" id="std"></div></div>
+  <div class="muted small" style="margin:10px 0 6px">Qadoq va boshqa birliklar (qop, dona, list…): <b>1 ta</b> ichida nechta <b class="bu"></b> bor?</div>
+  <div id="packs"></div>
+  <div class="row" style="gap:6px">
+    {% for s in PACK_SUGGEST[:6] %}<button type="button" class="btn sm ghost" data-pk="{{ s }}">＋ {{ s }}</button>{% endfor %}
+    <button type="button" class="btn sm ghost" data-pk="">＋ boshqa</button>
   </div>
+  <datalist id="pkl">{% for s in PACK_SUGGEST %}<option value="{{ s }}">{% endfor %}</datalist>
 </div>
 </div>
-<div class="row noprint" style="margin-top:4px">
-  <button class="btn pri">💾 Сохранить</button>
-  {% if not p %}<button class="btn" name="again" value="1">Сохранить и добавить похожий</button>{% endif %}
-  <span class="grow"></span>
+
+<div>
+<div class="card">
+  <h2>3. Narx</h2>
+  <div class="field"><label>Sotish narxi, so‘m *</label>
+    <div class="row" style="flex-wrap:nowrap"><input name="price" id="price" inputmode="decimal" required class="grow" value="{{ form.price|qty if form else '' }}"><span class="muted">/</span><select name="price_unit" id="price_unit" style="width:120px"></select></div></div>
+  <div class="field"><label>Kelish narxi (ixtiyoriy), so‘m</label>
+    <div class="row" style="flex-wrap:nowrap"><input name="cost" id="cost" inputmode="decimal" class="grow" value="{{ form.cost|qty if form and form.cost else '' }}"><span class="muted">/</span><select name="cost_unit" id="cost_unit" style="width:120px"></select></div></div>
+  <div class="conv" id="preview"></div>
+</div>
+<div class="card">
+  <h2>4. Qoldiq</h2>
+  <div class="grid g2">
+    {% if not p %}<div class="field"><label>Boshlang‘ich qoldiq</label><input name="stock" inputmode="decimal" placeholder="0"></div>{% endif %}
+    <div class="field"><label>Kam qolganda ogohlantirish</label><input name="min_stock" inputmode="decimal" value="{{ form.min_stock|qty if form and form.min_stock else '' }}" placeholder="0"></div>
+    <div class="field"><label>Birlik</label><select name="stock_unit" id="stock_unit"></select></div>
+  </div>
+  {% if p %}<div class="muted small">Ombordagi qoldiq: <b class="gold">{{ p.stock|qty }} {{ p.base_unit }}</b> — «Kirim» va sotuvlar orqali o‘zgaradi.</div>{% endif %}
+</div>
+<div class="row noprint">
+  <button class="btn pri">💾 Saqlash</button>
+  {% if not p %}<button class="btn" name="again" value="1">Saqlash va o‘xshashini qo‘shish</button>{% endif %}
+</div>
+</div>
 </div>
 </form>
 {% if p %}
-<form method="post" action="{{ url_for('product_delete', pid=p.id) }}" style="margin-top:20px" onsubmit="return confirm('Удалить товар «{{ p.name }}»?')">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger sm">Удалить товар</button></form>
+<form method="post" action="{{ url_for('product_delete', pid=p.id) }}" style="margin-top:20px" onsubmit="return confirm('«{{ p.name }}» o‘chirilsinmi?')">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger sm">Mahsulotni o‘chirish</button></form>
 {% endif %}
 {% endblock %}
 {% block scripts %}
 <script>
-const KINDS = {{ UNIT_KINDS|tojson }};
-const initUnits = {{ units_json|tojson }};
-const isCopy = {{ 'true' if copy and not p else 'false' }};
-const box = document.getElementById('units');
-const kindEl = document.getElementById('kind'), baseEl = document.getElementById('base_unit'), priceEl = document.getElementById('price');
-function row(u){
+const GROUPS = {{ UNIT_GROUPS|tojson }};
+const STD = {}; for(const g in GROUPS) GROUPS[g].forEach(([n,f])=>STD[n]={g,f:+f});
+const init = {{ units_json|tojson }};
+const F = {{ form|tojson }};
+const $=id=>document.getElementById(id);
+let base = F ? F.base : 'kg';
+let stdOn = new Set(init.filter(u=>STD[u.name] && STD[base] && STD[u.name].g===STD[base].g).map(u=>u.name));
+function packRow(u){
   const d=document.createElement('div'); d.className='unit-row';
-  d.innerHTML=`<input name="unit_name" placeholder="напр. мешок"><input name="unit_factor" inputmode="decimal" placeholder="1"><input name="unit_price" inputmode="decimal" placeholder="авто"><button type="button" class="rm">×</button><input type="hidden" name="unit_id">`;
-  const [n,f,p,,id]=d.children; n.value=u.name||''; f.value=u.factor??''; p.value=u.price||''; id.value=isCopy?'':(u.id||'');
-  d.querySelector('.rm').onclick=()=>d.remove();
-  const upd=()=>{ if(!p.value){ p.placeholder = num(f.value)&&num(priceEl.value) ? fmt(num(f.value)*num(priceEl.value)) : 'авто'; } };
-  f.oninput=upd; priceEl.addEventListener('input',upd); upd();
-  box.appendChild(d);
+  d.innerHTML=`<input name="pk_name" list="pkl" placeholder="qop"><input name="pk_factor" inputmode="decimal" placeholder="50"><input name="pk_price" inputmode="decimal" placeholder="o‘z narxi"><button type="button" class="rm">×</button>`;
+  const [n,f,p]=d.querySelectorAll('input'); n.value=u.name||''; f.value=u.factor||''; p.value=u.price||'';
+  d.querySelector('.rm').onclick=()=>{d.remove(); refresh();};
+  d.querySelectorAll('input').forEach(i=>i.oninput=refresh);
+  $('packs').appendChild(d); return n;
 }
-function setKind(k, fill){
-  kindEl.value=k;
-  document.querySelectorAll('#kinds button').forEach(b=>b.classList.toggle('on', b.dataset.k===k));
-  if(fill && KINDS[k]){ baseEl.value=KINDS[k].base; box.innerHTML=''; KINDS[k].units.forEach(([n,f])=>row({name:n,factor:f})); }
-  updBu();
+function units(){
+  const res=[{name:base,factor:1}];
+  if(STD[base]) GROUPS[STD[base].g].forEach(([n,f])=>{ if(n!==base && stdOn.has(n)) res.push({name:n,factor:+f/STD[base].f}); });
+  $('packs').querySelectorAll('.unit-row').forEach(r=>{ const [n,f,p]=r.querySelectorAll('input'); if(n.value.trim() && num(f.value)>0 && !res.find(x=>x.name===n.value.trim())) res.push({name:n.value.trim(),factor:num(f.value),price:num(p.value)}); });
+  return res;
 }
-function updBu(){ document.querySelectorAll('.bu').forEach(e=>e.textContent=baseEl.value||'ед.'); }
-baseEl.oninput=updBu;
-document.querySelectorAll('#kinds button').forEach(b=>b.onclick=()=>setKind(b.dataset.k,true));
-document.getElementById('addUnit').onclick=()=>row({});
-document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>row({name:b.dataset.add}));
-if(initUnits.length){ initUnits.forEach(row); setKind(kindEl.value,false); } else setKind(kindEl.value,true);
-document.getElementById('photo').onchange=e=>{ const f=e.target.files[0]; if(f){ const r=new FileReader(); r.onload=()=>{document.getElementById('pp').querySelector('img')?.remove(); const pp=document.getElementById('pp'); pp.childNodes.forEach(n=>{if(n.nodeType===3)n.textContent=''}); const i=new Image(); i.src=r.result; pp.prepend(i);}; r.readAsDataURL(f);} };
+function setBase(b, first){
+  base=b; $('base_unit').value=b;
+  document.querySelectorAll('#bases button').forEach(x=>x.classList.toggle('on',x.dataset.b===b));
+  if(!document.querySelector(`#bases button[data-b="${CSS.escape(b)}"]`)) $('base_other').value=b;
+  if(!first){ stdOn=new Set(STD[b]? GROUPS[STD[b].g].map(x=>x[0]):[]); }
+  const g = STD[b] && GROUPS[STD[b].g].length>1;
+  $('stdbox').style.display = g?'block':'none';
+  $('std').innerHTML = g ? GROUPS[STD[b].g].filter(([n])=>n!==b).map(([n])=>`<button type="button" data-s="${n}" class="${stdOn.has(n)?'on':''}">${n}</button>`).join('') : '';
+  $('std').querySelectorAll('button').forEach(x=>x.onclick=()=>{ stdOn.has(x.dataset.s)?stdOn.delete(x.dataset.s):stdOn.add(x.dataset.s); x.classList.toggle('on'); refresh(); });
+  refresh();
+}
+function fillSel(id, keep){ const s=$(id), v=keep??s.value; const us=units(); s.innerHTML=us.map(u=>`<option>${u.name}</option>`).join(''); s.value = us.find(u=>u.name===v)? v : base; }
+function refresh(){
+  document.querySelectorAll('.bu').forEach(e=>e.textContent=base);
+  fillSel('price_unit'); fillSel('cost_unit'); fillSel('stock_unit');
+  const us=units(); const pu=us.find(u=>u.name===$('price_unit').value)||us[0];
+  const pb=num($('price').value)/pu.factor;
+  $('preview').innerHTML = pb ? 'Narxlar: '+us.map(u=>`<b style="color:var(--text)">1 ${u.name}</b> = <span class="gold">${fmt(u.price||pb*u.factor)}</span>`).join(' · ') : 'Narxni kiriting — boshqa birliklar uchun avtomatik hisoblanadi';
+}
+document.querySelectorAll('#bases button').forEach(b=>b.onclick=()=>{ $('base_other').value=''; setBase(b.dataset.b); });
+$('base_other').oninput=e=>{ if(e.target.value.trim()) setBase(e.target.value.trim()); };
+document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{ packRow({name:b.dataset.pk}).parentElement.querySelectorAll('input')[1].focus(); refresh(); });
+['price','cost'].forEach(i=>$(i).oninput=refresh); $('price_unit').onchange=refresh;
+init.filter(u=>u.name!==base && !(STD[u.name]&&STD[base]&&STD[u.name].g===STD[base].g)).forEach(packRow);
+setBase(base, !!F);
+if(F){ fillSel('price_unit',F.price_unit); fillSel('cost_unit',F.price_unit); refresh(); }
+$('photo').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ const pp=$('pp'); pp.querySelector('img,span')?.remove(); const i=new Image(); i.src=r.result; pp.prepend(i); }; r.readAsDataURL(f); };
 </script>
 {% endblock %}

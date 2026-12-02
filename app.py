@@ -32,15 +32,17 @@ if os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("SECURE_COOKIES"):
 
 db = SQLAlchemy(app)
 
-# Типы единиц: базовая единица и стандартные единицы с коэффициентом к базовой
-UNIT_KINDS = {
-    "weight": {"label": "По весу", "base": "кг", "units": [("г", "0.001"), ("кг", "1"), ("т", "1000")]},
-    "length": {"label": "По длине", "base": "м", "units": [("см", "0.01"), ("м", "1")]},
-    "piece": {"label": "Штучно", "base": "шт", "units": [("шт", "1")]},
-    "area": {"label": "Площадь", "base": "м²", "units": [("м²", "1")]},
-    "volume": {"label": "Объём", "base": "м³", "units": [("л", "0.001"), ("м³", "1")]},
-    "liquid": {"label": "Литры", "base": "л", "units": [("мл", "0.001"), ("л", "1")]},
+# Стандартные единицы: группа и коэффициент внутри группы (пересчёт автоматически)
+UNIT_GROUPS = {
+    "mass": [("g", "0.001"), ("kg", "1"), ("t", "1000")],
+    "length": [("mm", "0.001"), ("sm", "0.01"), ("m", "1")],
+    "volume": [("l", "0.001"), ("m³", "1")],
+    "area": [("m²", "1")],
+    "piece": [("dona", "1")],
 }
+STD_UNITS = {n: (g, Decimal(f)) for g, lst in UNIT_GROUPS.items() for n, f in lst}
+BASE_CHOICES = ["kg", "t", "m", "dona", "m²", "m³", "l", "qop", "list", "pachka", "rulon"]
+PACK_SUGGEST = ["dona", "qop", "pachka", "list", "rulon", "quti", "m", "kg", "bochka", "paket"]
 
 
 # ---------------------------------------------------------------- models
@@ -55,9 +57,10 @@ class Product(db.Model):
     category = db.Column(db.String(100), default="", index=True)
     code = db.Column(db.String(64), default="")
     kind = db.Column(db.String(20), default="piece")
-    base_unit = db.Column(db.String(20), default="шт")
-    price = db.Column(db.Numeric(16, 2), default=0)        # цена продажи за 1 базовую единицу
-    cost = db.Column(db.Numeric(16, 2), default=0)         # закупочная цена за 1 базовую единицу
+    base_unit = db.Column(db.String(20), default="dona")
+    price_unit = db.Column(db.String(30))   # в какой единице владелец вводит цену (для удобства)
+    price = db.Column(db.Numeric(18, 4), default=0)        # цена продажи за 1 базовую единицу
+    cost = db.Column(db.Numeric(18, 4), default=0)         # закупочная цена за 1 базовую единицу
     stock = db.Column(db.Numeric(16, 3), default=0)        # остаток в базовых единицах
     min_stock = db.Column(db.Numeric(16, 3), default=0)
     active = db.Column(db.Boolean, default=True)
@@ -77,11 +80,19 @@ class Product(db.Model):
             res.append({"id": 0, "name": self.base_unit, "factor": 1.0, "price": float(self.price or 0)})
         return res
 
+    def price_in_unit(self):
+        """Цена в той единице, в которой её ввёл владелец (например 65 000 / qop)."""
+        for u in self.units:
+            if u.name == (self.price_unit or self.base_unit):
+                return u.unit_price(), u.name
+        return Decimal(self.price or 0), self.base_unit
+
     def to_json(self):
         return {"id": self.id, "name": self.name, "category": self.category or "",
                 "code": self.code or "", "base_unit": self.base_unit,
                 "price": float(self.price or 0), "cost": float(self.cost or 0),
                 "stock": float(self.stock or 0),
+                "show_price": float(self.price_in_unit()[0]), "show_unit": self.price_in_unit()[1],
                 "photo": url_for("photo", pid=self.id, v=self.photo_ver) if self.has_photo else None,
                 "units": self.unit_list()}
 
@@ -251,7 +262,7 @@ def csrf_protect():
 
 @app.context_processor
 def inject():
-    return {"csrf": session.get("csrf", ""), "UNIT_KINDS": UNIT_KINDS,
+    return {"csrf": session.get("csrf", ""), "UNIT_GROUPS": UNIT_GROUPS, "BASE_CHOICES": BASE_CHOICES, "PACK_SUGGEST": PACK_SUGGEST,
             "shop_name": "FAYZ BARAKA", "now_local": datetime.utcnow() + tz_offset()}
 
 
@@ -269,7 +280,23 @@ def save_photo(product, file):
         product.has_photo = True
         product.photo_ver = (product.photo_ver or 0) + 1
     except Exception:
-        flash("Не удалось прочитать фото — выберите JPG или PNG", "error")
+        flash("Rasmni o‘qib bo‘lmadi — JPG yoki PNG tanlang", "error")
+
+
+# ---------------------------------------------------------------- PWA
+@app.route("/sw.js")
+def service_worker():
+    resp = app.send_static_file("sw.js")
+    resp.headers["Cache-Control"] = "no-cache"
+    resp.headers["Service-Worker-Allowed"] = "/"
+    return resp
+
+
+@app.route("/manifest.webmanifest")
+def manifest():
+    resp = app.send_static_file("manifest.webmanifest")
+    resp.headers["Content-Type"] = "application/manifest+json"
+    return resp
 
 
 # ---------------------------------------------------------------- auth
@@ -282,7 +309,7 @@ def login():
         ip = request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0]
         cnt, ts = _failed.get(ip, (0, 0))
         if cnt >= 5 and time.time() - ts < 300:
-            flash("Слишком много попыток. Подождите 5 минут.", "error")
+            flash("Juda ko‘p urinish. 5 daqiqa kuting.", "error")
             return render_template("login.html")
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
@@ -296,7 +323,7 @@ def login():
             return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("pos"))
         _failed[ip] = (cnt + 1, time.time())
         time.sleep(0.7)
-        flash("Неверный логин или пароль", "error")
+        flash("Login yoki parol noto‘g‘ri", "error")
     return render_template("login.html")
 
 
@@ -312,18 +339,18 @@ def settings():
     if request.method == "POST":
         cur = request.form.get("current", "")
         if not check_password_hash(get_setting("admin_hash", ""), cur):
-            flash("Текущий пароль неверный", "error")
+            flash("Joriy parol noto‘g‘ri", "error")
         else:
             new_user = request.form.get("username", "").strip() or get_setting("admin_user")
             new_pass = request.form.get("password", "")
             if new_pass and len(new_pass) < 6:
-                flash("Пароль должен быть не короче 6 символов", "error")
+                flash("Parol kamida 6 ta belgidan iborat bo‘lsin", "error")
             else:
                 set_setting("admin_user", new_user)
                 if new_pass:
                     set_setting("admin_hash", generate_password_hash(new_pass))
                 db.session.commit()
-                flash("Сохранено", "ok")
+                flash("Saqlandi", "ok")
         return redirect(url_for("settings"))
     return render_template("settings.html", admin_user=get_setting("admin_user"))
 
@@ -388,32 +415,39 @@ def _apply_product_form(p):
     p.name = f.get("name", "").strip()[:200]
     p.category = f.get("category", "").strip()[:100]
     p.code = f.get("code", "").strip()[:64]
-    p.kind = f.get("kind", "piece") if f.get("kind") in UNIT_KINDS or f.get("kind") == "custom" else "piece"
-    p.base_unit = (f.get("base_unit", "").strip() or UNIT_KINDS.get(p.kind, {}).get("base", "шт"))[:20]
-    p.price = D(f.get("price"))
-    p.cost = D(f.get("cost"))
-    p.min_stock = D(f.get("min_stock"))
-    names = f.getlist("unit_name")
-    factors = f.getlist("unit_factor")
-    prices = f.getlist("unit_price")
-    ids = f.getlist("unit_id")
-    existing = {str(u.id): u for u in p.units}
-    keep = []
-    seen = set()
-    for i, name in enumerate(names):
-        name = name.strip()[:30]
-        fac = D(factors[i] if i < len(factors) else "1", "1")
-        if not name or fac <= 0 or name in seen:
-            continue
-        seen.add(name)
-        pr = D(prices[i] if i < len(prices) else "")
-        uid = ids[i] if i < len(ids) else ""
-        u = existing.get(uid) or ProductUnit()
-        u.name, u.factor, u.price = name, fac, (pr if pr > 0 else None)
-        keep.append(u)
-    if p.base_unit not in seen:
-        keep.insert(0, ProductUnit(name=p.base_unit, factor=Decimal(1)))
-    p.units = keep
+    base = (f.get("base_unit", "").strip() or "dona")[:20]
+    p.base_unit = base
+    group = STD_UNITS.get(base, (None,))[0]
+    p.kind = group or "custom"
+    wanted = []  # (name, factor, own_price)
+    wanted.append((base, Decimal(1), None))
+    # стандартные единицы той же группы — коэффициент считается сам
+    for name in f.getlist("std_unit"):
+        if name in STD_UNITS and group and STD_UNITS[name][0] == group and name != base:
+            wanted.append((name, STD_UNITS[name][1] / STD_UNITS[base][1], None))
+    # упаковки / другие единицы: 1 такая = N базовых
+    for name, fac, pr in zip(f.getlist("pk_name"), f.getlist("pk_factor"), f.getlist("pk_price")):
+        name, fac, pr = name.strip()[:30], D(fac), D(pr)
+        if name and fac > 0 and all(name != w[0] for w in wanted):
+            wanted.append((name, fac, pr if pr > 0 else None))
+    existing = {u.name: u for u in p.units}
+    units = []
+    for name, fac, pr in wanted:
+        u = existing.get(name) or ProductUnit(name=name)
+        u.factor, u.price = fac, pr
+        units.append(u)
+    p.units = units
+    factors = {w[0]: w[1] for w in wanted}
+
+    def per_base(val, unit):
+        return (D(val) / factors.get(unit, Decimal(1))).quantize(Decimal("0.0001"))
+    p.price_unit = f.get("price_unit") if f.get("price_unit") in factors else base
+    p.price = per_base(f.get("price"), p.price_unit)
+    cu = f.get("cost_unit") if f.get("cost_unit") in factors else p.price_unit
+    p.cost = per_base(f.get("cost"), cu)
+    su = f.get("stock_unit") if f.get("stock_unit") in factors else base
+    p.min_stock = D(f.get("min_stock")) * factors.get(su, Decimal(1))
+    return D(f.get("stock")) * factors.get(su, Decimal(1))
 
 
 @app.route("/products/new", methods=["GET", "POST"])
@@ -428,18 +462,18 @@ def product_form(pid=None):
         if is_new:
             p = Product(stock=0)
             db.session.add(p)
-        _apply_product_form(p)
+        start_stock = _apply_product_form(p)
         if not p.name:
-            flash("Введите название товара", "error")
+            flash("Mahsulot nomini kiriting", "error")
             db.session.rollback()
             return redirect(request.url)
         if is_new:
-            p.stock = D(request.form.get("stock"))
+            p.stock = start_stock
         save_photo(p, request.files.get("photo"))
         if request.form.get("remove_photo") == "1":
             p.photo, p.has_photo = None, False
         db.session.commit()
-        flash(f"Товар «{p.name}» сохранён", "ok")
+        flash(f"«{p.name}» saqlandi", "ok")
         if request.form.get("again") == "1":
             return redirect(url_for("product_form", copy=p.id))
         return redirect(url_for("products"))
@@ -450,7 +484,14 @@ def product_form(pid=None):
     src = p or copy
     units_json = [{"id": u.id, "name": u.name, "factor": float(u.factor),
                    "price": float(u.price) if u.price else ""} for u in src.units] if src else []
-    return render_template("product_form.html", p=p, copy=copy, cats=cats, units_json=units_json)
+    form = None
+    if src:
+        pu = src.price_unit or src.base_unit
+        fac = {u.name: Decimal(u.factor) for u in src.units}.get(pu, Decimal(1))
+        form = {"base": src.base_unit, "price_unit": pu,
+                "price": float(Decimal(src.price or 0) * fac), "cost": float(Decimal(src.cost or 0) * fac),
+                "min_stock": float(src.min_stock or 0)}
+    return render_template("product_form.html", p=p, copy=copy, cats=cats, units_json=units_json, form=form)
 
 
 @app.route("/products/<int:pid>/delete", methods=["POST"])
@@ -459,7 +500,7 @@ def product_delete(pid):
     p = db.session.get(Product, pid) or abort(404)
     p.active = False
     db.session.commit()
-    flash(f"Товар «{p.name}» удалён", "ok")
+    flash(f"«{p.name}» o‘chirildi", "ok")
     return redirect(url_for("products"))
 
 
@@ -494,13 +535,13 @@ def api_sale():
     data = request.get_json(force=True) or {}
     items = data.get("items") or []
     if not items:
-        return jsonify({"error": "Корзина пуста"}), 400
+        return jsonify({"error": "Savat bo‘sh"}), 400
     sale = Sale()
     subtotal = Decimal(0)
     for it in items:
         p = db.session.get(Product, int(it.get("product_id", 0)))
         if not p:
-            return jsonify({"error": "Товар не найден"}), 400
+            return jsonify({"error": "Mahsulot topilmadi"}), 400
         unit = next((u for u in p.units if u.id == int(it.get("unit_id") or 0)), None)
         factor = Decimal(unit.factor) if unit else Decimal(1)
         uprice = unit.unit_price() if unit else Decimal(p.price or 0)
@@ -517,7 +558,7 @@ def api_sale():
                                    price=uprice, amount=amount))
         subtotal += amount
     if not sale.items:
-        return jsonify({"error": "Корзина пуста"}), 400
+        return jsonify({"error": "Savat bo‘sh"}), 400
     discount = min(max(money_round(D(data.get("discount"))), Decimal(0)), subtotal)
     total = subtotal - discount
     sale.subtotal, sale.discount, sale.total = subtotal, discount, total
@@ -527,7 +568,7 @@ def api_sale():
         phone = (data.get("phone") or "").strip()
         customer = (data.get("customer") or "").strip()
         if paid < total and not phone and not customer:
-            return jsonify({"error": "Для долга укажите имя или телефон"}), 400
+            return jsonify({"error": "Qarz uchun ism yoki telefon kiriting"}), 400
         sale.is_debt = paid < total
         sale.paid = paid
         sale.customer, sale.phone = customer[:120], phone[:40]
@@ -537,7 +578,7 @@ def api_sale():
             except ValueError:
                 pass
         if paid > 0:
-            sale.payments.append(Payment(amount=paid, note="При покупке"))
+            sale.payments.append(Payment(amount=paid, note="Xarid paytida"))
     else:
         sale.paid = total
         sale.customer = (data.get("customer") or "").strip()[:120]
@@ -582,7 +623,7 @@ def sale_cancel(sid):
                 it.product.stock = Decimal(it.product.stock or 0) + Decimal(it.qty_base or 0)
         s.canceled = True
         db.session.commit()
-        flash(f"Продажа №{s.id} отменена, товар возвращён на склад", "ok")
+        flash(f"Sotuv №{s.id} bekor qilindi, mahsulot omborga qaytdi", "ok")
     return redirect(url_for("sale_view", sid=sid))
 
 
@@ -630,7 +671,7 @@ def sale_pay(sid):
             except ValueError:
                 pass
         db.session.commit()
-        flash(f"Принято {money_filter(amount)} сум. Осталось {money_filter(s.remaining)} сум", "ok")
+        flash(f"{money_filter(amount)} so‘m qabul qilindi. Qoldi: {money_filter(s.remaining)} so‘m", "ok")
     nxt = request.form.get("next", "")
     return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("sale_view", sid=sid))
 
@@ -664,12 +705,12 @@ def api_receive():
             p.cost = (cost / factor).quantize(Decimal("0.01"))
         new_price = D(it.get("new_price"))
         if new_price > 0:
-            p.price = new_price
+            p.price = (new_price / factor).quantize(Decimal("0.0001"))
         r.items.append(ReceiptItem(product_id=p.id, name=p.name, unit=unit.name if unit else p.base_unit,
                                    qty=qty, qty_base=qty_base, cost=cost, amount=amount))
         total += amount
     if not r.items:
-        return jsonify({"error": "Добавьте товары"}), 400
+        return jsonify({"error": "Mahsulot qo‘shing"}), 400
     r.total = total
     db.session.add(r)
     db.session.commit()
@@ -687,6 +728,14 @@ def receipt_view(rid):
 def init_db():
     with app.app_context():
         db.create_all()
+        from sqlalchemy import text, inspect
+        cols = {c["name"] for c in inspect(db.engine).get_columns("product")}
+        with db.engine.begin() as conn:
+            if "price_unit" not in cols:
+                conn.execute(text("ALTER TABLE product ADD COLUMN price_unit VARCHAR(30)"))
+            if db.engine.dialect.name == "postgresql":
+                conn.execute(text("ALTER TABLE product ALTER COLUMN price TYPE NUMERIC(18,4)"))
+                conn.execute(text("ALTER TABLE product ALTER COLUMN cost TYPE NUMERIC(18,4)"))
         if not get_setting("admin_user"):
             set_setting("admin_user", os.environ.get("ADMIN_USERNAME", "admin"))
             set_setting("admin_hash", generate_password_hash(os.environ.get("ADMIN_PASSWORD", "admin123")))

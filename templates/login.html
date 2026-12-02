@@ -1,7 +1,15 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Вход — FAYZ BARAKA</title>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kirish — FAYZ BARAKA</title>
 <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FAYZ BARAKA">
+<script>if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
+
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3"></head>
 <body>
 <div class="login"><div class="box">
@@ -11,9 +19,9 @@
   {% with msgs = get_flashed_messages(with_categories=true) %}{% for c,m in msgs %}<div class="flash {{ c }}">{{ m }}</div>{% endfor %}{% endwith %}
   <form method="post" class="card" style="text-align:left">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <div class="field"><label>Логин</label><input name="username" autocomplete="username" required autofocus></div>
-    <div class="field"><label>Пароль</label><input name="password" type="password" autocomplete="current-password" required></div>
-    <button class="btn pri big">Войти</button>
+    <div class="field"><label>Login</label><input name="username" autocomplete="username" required autofocus></div>
+    <div class="field"><label>Parol</label><input name="password" type="password" autocomplete="current-password" required></div>
+    <button class="btn pri big">Kirish</button>
   </form>
 </div></div>
 </body></html>

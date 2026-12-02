@@ -1,23 +1,31 @@
 <!doctype html>
-<html lang="ru">
+<html lang="uz">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#17191f">
 <title>{% block title %}FAYZ BARAKA{% endblock %}</title>
 <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FAYZ BARAKA">
+<script>if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
+
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=4">
 <script>window.CSRF="{{ csrf }}";</script>
 </head>
 <body>
 {% set ep = request.endpoint %}
 {% set nav = [
-  ('pos','🛒','Продажа'),
-  ('receive','📦','Приход'),
-  ('products','🧱','Товары'),
-  ('debtors','📒','Должники'),
-  ('sales','🧾','Продажи'),
-  ('dashboard','📊','Отчёт'),
+  ('pos','🛒','Sotuv'),
+  ('receive','📦','Kirim'),
+  ('products','🧱','Mahsulotlar'),
+  ('debtors','📒','Qarzdorlar'),
+  ('sales','🧾','Sotuvlar'),
+  ('dashboard','📊','Hisobot'),
 ] %}
 <div class="app">
   <aside class="side">
@@ -29,9 +37,10 @@
       {% for e,ic,t in nav %}
       <a href="{{ url_for(e) }}" class="{{ 'on' if ep==e or (e=='products' and ep=='product_form') or (e=='sales' and ep=='sale_view') or (e=='receive' and ep=='receipt_view') }}"><span class="ic">{{ ic }}</span>{{ t }}</a>
       {% endfor %}
-      <a href="{{ url_for('settings') }}" class="{{ 'on' if ep=='settings' }}"><span class="ic">⚙️</span>Настройки</a>
+      <a href="{{ url_for('settings') }}" class="{{ 'on' if ep=='settings' }}"><span class="ic">⚙️</span>Sozlamalar</a>
+      <a href="#" class="install-btn" style="display:none"><span class="ic">📲</span>Ilovani o‘rnatish</a>
     </nav>
-    <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost sm" style="width:100%">Выйти</button></form>
+    <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost sm" style="width:100%">Chiqish</button></form>
   </aside>
   <main class="main">
     <div class="topbar">
@@ -50,10 +59,15 @@
   {% endfor %}
 </nav>
 <script>
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredInstall=e; document.querySelectorAll('.install-btn').forEach(b=>b.style.display=''); });
+document.addEventListener('click',async e=>{ const b=e.target.closest('.install-btn'); if(!b) return; e.preventDefault();
+  if(deferredInstall){ deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall=null; document.querySelectorAll('.install-btn').forEach(x=>x.style.display='none'); }
+  else { const h=document.getElementById('install-help'); if(h) h.style.display='block'; } });
 async function postJSON(url, data){
   const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':window.CSRF},body:JSON.stringify(data)});
-  const j = await r.json().catch(()=>({error:'Ошибка сервера'}));
-  if(!r.ok) throw new Error(j.error||'Ошибка');
+  const j = await r.json().catch(()=>({error:'Server xatosi'}));
+  if(!r.ok) throw new Error(j.error||'Xato');
   return j;
 }
 function fmt(n){ n=Math.round(+n||0); return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,' '); }

@@ -1,11 +1,11 @@
-{% extends "base.html" %}{% block title %}Приход №{{ r.id }}{% endblock %}{% block content %}
-<div class="row noprint" style="margin-bottom:12px"><a href="{{ url_for('receive') }}" class="btn ghost sm">← Приход</a><span class="grow"></span><button class="btn sm" onclick="print()">🖨 Печать</button></div>
+{% extends "base.html" %}{% block title %}Kirim №{{ r.id }}{% endblock %}{% block content %}
+<div class="row noprint" style="margin-bottom:12px"><a href="{{ url_for('receive') }}" class="btn ghost sm">← Kirim</a><span class="grow"></span><button class="btn sm" onclick="print()">🖨 Chop etish</button></div>
 <div class="card">
-  <h1>Приход №{{ r.id }}</h1>
-  <div class="muted" style="margin-bottom:12px">{{ r.created_at|dt }}{% if r.supplier %} · Поставщик: {{ r.supplier }}{% endif %}{% if r.note %} · {{ r.note }}{% endif %}</div>
-  <div class="table-wrap"><table><thead><tr><th>Товар</th><th>Кол-во</th><th>Закупка</th><th class="right">Сумма</th></tr></thead><tbody>
+  <h1>Kirim №{{ r.id }}</h1>
+  <div class="muted" style="margin-bottom:12px">{{ r.created_at|dt }}{% if r.supplier %} · Yetkazib beruvchi: {{ r.supplier }}{% endif %}{% if r.note %} · {{ r.note }}{% endif %}</div>
+  <div class="table-wrap"><table><thead><tr><th>Mahsulot</th><th>Miqdor</th><th>Kelish narxi</th><th class="right">Summa</th></tr></thead><tbody>
   {% for i in r.items %}<tr><td>{{ i.name }}</td><td>{{ i.qty|qty }} {{ i.unit }}</td><td>{{ i.cost|money }}</td><td class="right">{{ i.amount|money }}</td></tr>{% endfor %}
   </tbody></table></div>
-  <div class="sumline total"><span>Итого</span><span>{{ r.total|money }} сум</span></div>
+  <div class="sumline total"><span>Jami</span><span>{{ r.total|money }} so‘m</span></div>
 </div>
 {% endblock %}

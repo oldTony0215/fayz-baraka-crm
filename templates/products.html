@@ -1,23 +1,23 @@
-{% extends "base.html" %}{% block title %}Товары{% endblock %}{% block content %}
+{% extends "base.html" %}{% block title %}Mahsulotlar{% endblock %}{% block content %}
 <div class="row" style="margin-bottom:12px">
-  <h1 class="grow" style="margin:0">Товары <span class="muted small">({{ items|length }})</span></h1>
-  <a class="btn pri" href="{{ url_for('product_form') }}">＋ Новый товар</a>
+  <h1 class="grow" style="margin:0">Mahsulotlar <span class="muted small">({{ items|length }})</span></h1>
+  <a class="btn pri" href="{{ url_for('product_form') }}">＋ Yangi mahsulot</a>
 </div>
-<form class="search" style="margin-bottom:8px"><input name="q" value="{{ q }}" placeholder="Поиск по названию или коду"><input type="hidden" name="cat" value="{{ cat }}"></form>
+<form class="search" style="margin-bottom:8px"><input name="q" value="{{ q }}" placeholder="Nomi yoki kodi bo‘yicha qidirish"><input type="hidden" name="cat" value="{{ cat }}"></form>
 <div class="chips">
-  <a class="chip {{ 'on' if not cat }}" href="{{ url_for('products', q=q) }}">Все</a>
+  <a class="chip {{ 'on' if not cat }}" href="{{ url_for('products', q=q) }}">Hammasi</a>
   {% for c in cats %}<a class="chip {{ 'on' if cat==c }}" href="{{ url_for('products', cat=c, q=q) }}">{{ c }}</a>{% endfor %}
 </div>
 <div class="card" style="padding:6px">
-{% if not items %}<div class="empty">Товаров пока нет. Нажмите «Новый товар».</div>{% endif %}
+{% if not items %}<div class="empty">Hozircha mahsulot yo‘q. «Yangi mahsulot» tugmasini bosing.</div>{% endif %}
 {% for p in items %}
   <a class="list-item" href="{{ url_for('product_form', pid=p.id) }}">
     <div class="avatar">{% if p.has_photo %}<img src="{{ url_for('photo', pid=p.id, v=p.photo_ver) }}" loading="lazy" alt="">{% else %}{{ p.name[:1]|upper }}{% endif %}</div>
     <div class="t"><b>{{ p.name }}</b>
-      <span>{{ p.category or 'Без категории' }} · {% for u in p.units %}{{ u.name }}{{ ', ' if not loop.last }}{% endfor %}</span></div>
+      <span>{{ p.category or 'Kategoriyasiz' }} · {% for u in p.units %}{{ u.name }}{{ ', ' if not loop.last }}{% endfor %}</span></div>
     <div class="right">
-      <div class="gold" style="font-weight:700">{{ p.price|money }} <span class="small muted">/ {{ p.base_unit }}</span></div>
-      <div class="small {{ 'red' if p.stock <= p.min_stock else 'muted' }}">Остаток: {{ p.stock|qty }} {{ p.base_unit }}</div>
+      <div class="gold" style="font-weight:700">{% set sp = p.price_in_unit() %}{{ sp[0]|money }} <span class="small muted">/ {{ sp[1] }}</span></div>
+      <div class="small {{ 'red' if p.stock <= p.min_stock else 'muted' }}">Qoldiq: {{ p.stock|qty }} {{ p.base_unit }}</div>
     </div>
   </a>
 {% endfor %}

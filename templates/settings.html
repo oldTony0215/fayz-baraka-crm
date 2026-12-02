@@ -1,14 +1,23 @@
 {% extends "base.html" %}{% block content %}
-<h1>Настройки</h1>
+<h1>Sozlamalar</h1>
 <div class="card" style="max-width:480px">
-  <h2>Логин и пароль владельца</h2>
+  <h2>Egasining login va paroli</h2>
   <form method="post">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <div class="field"><label>Логин</label><input name="username" value="{{ admin_user }}"></div>
-    <div class="field"><label>Новый пароль (оставьте пустым, чтобы не менять)</label><input name="password" type="password" autocomplete="new-password"></div>
-    <div class="field"><label>Текущий пароль</label><input name="current" type="password" required></div>
-    <button class="btn pri">Сохранить</button>
+    <div class="field"><label>Login</label><input name="username" value="{{ admin_user }}"></div>
+    <div class="field"><label>Yangi parol (o‘zgartirmaslik uchun bo‘sh qoldiring)</label><input name="password" type="password" autocomplete="new-password"></div>
+    <div class="field"><label>Joriy parol</label><input name="current" type="password" required></div>
+    <button class="btn pri">Saqlash</button>
   </form>
 </div>
-<form method="post" action="{{ url_for('logout') }}" class="noprint"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger">Выйти из аккаунта</button></form>
+<div class="card" style="max-width:480px">
+  <h2>📲 Telefonga ilova sifatida o‘rnatish</h2>
+  <button class="btn pri install-btn" style="display:none;margin-bottom:10px">Ilovani o‘rnatish</button>
+  <div class="muted small" id="install-help" style="line-height:1.6">
+    <b>Android (Chrome):</b> yuqoridagi ⋮ menyu → «Bosh ekranga qo‘shish» / «Ilovani o‘rnatish».<br>
+    <b>iPhone (Safari):</b> pastdagi «Ulashish» ⬆️ tugmasi → «Bosh ekranga» (На экран «Домой»).<br>
+    <b>Kompyuter (Chrome/Edge):</b> manzil qatoridagi ⊕ o‘rnatish belgisi.
+  </div>
+</div>
+<form method="post" action="{{ url_for('logout') }}" class="noprint"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger">Akkauntdan chiqish</button></form>
 {% endblock %}

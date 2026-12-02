@@ -1,0 +1,80 @@
+{% extends "base.html" %}{% block title %}Приход{% endblock %}{% block content %}
+<div class="row" style="margin-bottom:12px">
+  <h1 class="grow" style="margin:0">📦 Приход товара</h1>
+  <a class="btn" href="{{ url_for('product_form') }}" target="_blank">＋ Новый вид товара</a>
+</div>
+<div class="card">
+  <div class="search" style="position:relative"><input id="q" placeholder="Начните вводить название товара и нажмите Enter" autocomplete="off"></div>
+  <div id="res" style="margin-top:6px"></div>
+</div>
+<div class="card">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Товар</th><th>Ед.</th><th>Кол-во</th><th>Закупка за ед.</th><th>Новая цена продажи</th><th class="right">Сумма</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="7" class="empty">Добавьте товары через поиск выше</td></tr></tbody>
+  </table></div>
+  <div class="grid g3" style="margin-top:14px;align-items:end">
+    <div><label>Поставщик</label><input id="supplier" placeholder="необязательно"></div>
+    <div><label>Комментарий</label><input id="note"></div>
+    <div class="right"><div class="muted small">Итого закупка</div><div style="font-size:22px;font-weight:800" class="gold" id="tot">0</div></div>
+  </div>
+  <button class="btn pri big" id="save" style="margin-top:14px">✅ Провести приход</button>
+</div>
+
+<div class="card">
+  <h2>Последние приходы</h2>
+  {% if not recent %}<div class="muted">Пока нет</div>{% endif %}
+  {% for r in recent %}
+  <a class="list-item" href="{{ url_for('receipt_view', rid=r.id) }}"><div class="avatar">📦</div>
+    <div class="t"><b>Приход №{{ r.id }} {% if r.supplier %}· {{ r.supplier }}{% endif %}</b><span>{{ r.created_at|dt }} · позиций: {{ r.items|length }}</span></div>
+    <div class="gold">{{ r.total|money }}</div></a>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let P=[], rows=[];
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function load(){ P=await (await fetch('{{ url_for("api_products") }}')).json(); search(); }
+function search(){
+  const q=$('q').value.trim().toLowerCase();
+  if(!q){ $('res').innerHTML=''; return; }
+  const list=P.filter(p=>p.name.toLowerCase().includes(q)||p.code.toLowerCase().includes(q)).slice(0,8);
+  $('res').innerHTML=list.length? list.map(p=>`<div class="list-item" data-id="${p.id}"><div class="avatar">${p.photo?`<img src="${p.photo}">`:esc(p.name[0]).toUpperCase()}</div><div class="t"><b>${esc(p.name)}</b><span>Остаток ${fq(p.stock)} ${esc(p.base_unit)}</span></div><span class="btn sm">＋</span></div>`).join('') : '<div class="muted" style="padding:8px">Не найдено. <a href="{{ url_for("product_form") }}" target="_blank">Создать новый товар</a></div>';
+  $('res').querySelectorAll('[data-id]').forEach(e=>e.onclick=()=>add(P.find(p=>p.id==e.dataset.id)));
+}
+function add(p){
+  const u=p.units.find(x=>x.factor==1)||p.units[0];
+  rows.push({product_id:p.id,name:p.name,units:p.units,unit_id:u.id,qty:'',cost:p.cost? fq(p.cost*u.factor):'',new_price:''});
+  $('q').value=''; search(); draw(); setTimeout(()=>{ const ins=$('rows').querySelectorAll('input[data-f=qty]'); ins[ins.length-1].focus(); },30);
+}
+function draw(){
+  if(!rows.length){ $('rows').innerHTML='<tr><td colspan="7" class="empty">Добавьте товары через поиск выше</td></tr>'; $('tot').textContent='0'; return; }
+  $('rows').innerHTML=rows.map((r,i)=>`<tr data-i="${i}"><td><b>${esc(r.name)}</b></td>
+   <td><select data-f="unit_id" style="min-width:80px">${r.units.map(u=>`<option value="${u.id}" ${u.id==r.unit_id?'selected':''}>${esc(u.name)}</option>`).join('')}</select></td>
+   <td><input data-f="qty" inputmode="decimal" value="${r.qty}" style="min-width:90px"></td>
+   <td><input data-f="cost" inputmode="decimal" value="${r.cost}" placeholder="0" style="min-width:110px"></td>
+   <td><input data-f="new_price" inputmode="decimal" value="${r.new_price}" placeholder="не менять" style="min-width:110px"></td>
+   <td class="right nowrap" data-sum>${fmt(num(r.qty)*num(r.cost))}</td><td><button class="btn sm ghost" data-rm>×</button></td></tr>`).join('');
+  $('rows').querySelectorAll('tr').forEach(tr=>{
+    const r=rows[+tr.dataset.i];
+    tr.querySelectorAll('[data-f]').forEach(inp=>{ inp.oninput=()=>{ r[inp.dataset.f]=inp.value; tr.querySelector('[data-sum]').textContent=fmt(num(r.qty)*num(r.cost)); total(); };
+      inp.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); $('q').focus(); } }; });
+    tr.querySelector('[data-rm]').onclick=()=>{ rows.splice(+tr.dataset.i,1); draw(); };
+  });
+  total();
+}
+function total(){ $('tot').textContent=fmt(rows.reduce((s,r)=>s+num(r.qty)*num(r.cost),0)); }
+$('q').oninput=search;
+$('q').onkeydown=e=>{ if(e.key==='Enter'){ const f=$('res').querySelector('[data-id]'); if(f) f.click(); } };
+$('save').onclick=async()=>{
+  const items=rows.filter(r=>num(r.qty)>0).map(r=>({product_id:r.product_id,unit_id:+r.unit_id,qty:num(r.qty),cost:num(r.cost),new_price:num(r.new_price)}));
+  if(!items.length){ alert('Укажите количество'); return; }
+  $('save').disabled=true;
+  try{ const r=await postJSON('{{ url_for("api_receive") }}',{items,supplier:$('supplier').value,note:$('note').value}); location.href='{{ url_for("receipt_view", rid=0) }}'.replace('/0',`/${r.id}`); }
+  catch(e){ alert(e.message); $('save').disabled=false; }
+};
+window.addEventListener('focus',load);
+load(); $('q').focus();
+</script>
+{% endblock %}

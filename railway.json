@@ -1,0 +1,9 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": { "builder": "RAILPACK" },
+  "deploy": {
+    "startCommand": "gunicorn app:app --preload --workers 2 --threads 4 --timeout 60 --bind 0.0.0.0:$PORT",
+    "healthcheckPath": "/login",
+    "restartPolicyType": "ON_FAILURE"
+  }
+}

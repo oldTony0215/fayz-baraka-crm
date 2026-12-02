@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFC94D"/><stop offset="1" stop-color="#F08A1C"/>
+    </linearGradient>
+    <pattern id="b" width="20" height="10" patternUnits="userSpaceOnUse">
+      <rect width="20" height="10" fill="#3a3d47"/>
+      <path d="M0 9.5H20M10 0V9.5" stroke="#2b2d35" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <circle cx="50" cy="50" r="50" fill="url(#b)"/>
+  <g fill="url(#g)">
+    <polygon points="31,52 40,44 40,66 31,72"/>
+    <polygon points="38,40 44,30 44,58 38,62"/>
+    <polygon points="46,18 51,12 51,56 46,59"/>
+    <polygon points="53,14 59,20 59,58 53,54"/>
+    <polygon points="61,30 68,36 68,66 61,60"/>
+    <polygon points="14,80 50,56 86,80 74,80 50,64 26,80"/>
+    <rect x="47" y="70" width="2.6" height="2.6"/><rect x="50.4" y="70" width="2.6" height="2.6"/>
+    <rect x="47" y="73.4" width="2.6" height="2.6"/><rect x="50.4" y="73.4" width="2.6" height="2.6"/>
+  </g>
+</svg>

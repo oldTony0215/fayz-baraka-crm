@@ -1,0 +1,6 @@
+Flask>=3.1
+Flask-SQLAlchemy>=3.1
+SQLAlchemy>=2.0
+psycopg2-binary>=2.9
+gunicorn>=23
+Pillow>=11

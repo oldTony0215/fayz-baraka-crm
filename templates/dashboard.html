@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}Отчёт{% endblock %}{% block content %}
+<h1>📊 Сегодня</h1>
+<div class="grid g4" style="margin-bottom:14px">
+  <div class="stat"><div class="l">Выручка сегодня</div><div class="v gold">{{ today_total|money }}</div></div>
+  <div class="stat"><div class="l">Продаж</div><div class="v">{{ today_sales }}</div></div>
+  <div class="stat"><div class="l">Получено денег</div><div class="v green">{{ paid_today|money }}</div></div>
+  <a class="stat" href="{{ url_for('debtors') }}" style="color:inherit"><div class="l">Долги ({{ debtors }})</div><div class="v red">{{ debt_total|money }}</div></a>
+</div>
+<div class="grid g2" style="align-items:start">
+  <div class="card"><h2>Выручка за 7 дней</h2>
+    {% set mx = (week|map(attribute='total')|max) or 1 %}
+    <div class="bars">{% for w in week %}<div title="{{ w.total|money }}"><span>{{ (w.total/1000)|round|int }}k</span><i style="height:{{ (w.total/mx*100)|round }}%"></i><span>{{ w.day }}</span></div>{% endfor %}</div>
+  </div>
+  <div class="card"><h2>Топ товаров за 30 дней</h2>
+    {% if not top %}<div class="muted">Пока нет продаж</div>{% endif %}
+    {% for name, s in top %}<div class="sumline"><span>{{ name }}</span><b class="gold">{{ s|money }}</b></div>{% endfor %}
+  </div>
+</div>
+<div class="card"><h2>⚠️ Заканчиваются</h2>
+  {% if not low %}<div class="muted">Всё в наличии</div>{% endif %}
+  {% for p in low %}<a class="list-item" href="{{ url_for('product_form', pid=p.id) }}"><div class="avatar">{% if p.has_photo %}<img src="{{ url_for('photo', pid=p.id, v=p.photo_ver) }}">{% else %}{{ p.name[:1]|upper }}{% endif %}</div><div class="t"><b>{{ p.name }}</b><span>мин. {{ p.min_stock|qty }} {{ p.base_unit }}</span></div><b class="red">{{ p.stock|qty }} {{ p.base_unit }}</b></a>{% endfor %}
+</div>
+{% endblock %}

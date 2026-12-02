@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block title %}Продажи{% endblock %}{% block content %}
+<div class="row" style="margin-bottom:12px">
+  <h1 class="grow" style="margin:0">🧾 Продажи</h1>
+  <a class="btn sm ghost" href="{{ url_for('sales', day=prev) }}">←</a>
+  <form><input type="date" name="day" value="{{ d.isoformat() }}" onchange="this.form.submit()" style="width:auto"></form>
+  <a class="btn sm ghost" href="{{ url_for('sales', day=next) }}">→</a>
+</div>
+<div class="grid g4" style="margin-bottom:14px">
+  <div class="stat"><div class="l">Продаж</div><div class="v">{{ totals.count }}</div></div>
+  <div class="stat"><div class="l">Выручка</div><div class="v gold">{{ totals.total|money }}</div></div>
+  <div class="stat"><div class="l">Скидки</div><div class="v">{{ totals.discount|money }}</div></div>
+  <div class="stat"><div class="l">В долг</div><div class="v red">{{ totals.debt|money }}</div></div>
+</div>
+<div class="card" style="padding:6px">
+{% if not items %}<div class="empty">За этот день продаж нет</div>{% endif %}
+{% for s in items %}
+<a class="list-item" href="{{ url_for('sale_view', sid=s.id) }}" style="{{ 'opacity:.45' if s.canceled }}">
+  <div class="avatar">{{ '📒' if s.is_debt and s.remaining>0 else '🧾' }}</div>
+  <div class="t"><b>№{{ s.id }} {% if s.customer %}· {{ s.customer }}{% endif %}</b>
+    <span>{{ s.created_at|dt }} · {% for i in s.items[:3] %}{{ i.name }}{{ ', ' if not loop.last }}{% endfor %}{% if s.items|length>3 %} и ещё {{ s.items|length-3 }}{% endif %}</span></div>
+  <div class="right"><div class="gold" style="font-weight:700">{{ s.total|money }}</div>
+    {% if s.canceled %}<span class="badge">отменена</span>{% elif s.is_debt and s.remaining>0 %}<span class="badge red">долг {{ s.remaining|money }}</span>{% elif s.discount>0 %}<span class="badge gold">скидка {{ s.discount|money }}</span>{% endif %}</div>
+</a>
+{% endfor %}
+</div>
+{% endblock %}

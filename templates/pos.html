@@ -1,0 +1,160 @@
+{% extends "base.html" %}{% block title %}Продажа{% endblock %}{% block content %}
+<div class="pos">
+<section>
+  <div class="row" style="margin-bottom:10px">
+    <div class="search grow"><input id="q" placeholder="Найти товар… (название или код)" autocomplete="off"></div>
+  </div>
+  <div class="chips" id="cats"></div>
+  <div class="tiles" id="tiles"><div class="empty">Загрузка…</div></div>
+</section>
+
+<aside class="cart card" id="cartbox">
+  <div class="row" style="margin-bottom:6px"><h2 class="grow" style="margin:0">🛒 Корзина</h2><button class="btn sm ghost" id="clear">Очистить</button></div>
+  <div class="cart-items" id="cart"></div>
+  <div style="margin-top:10px">
+    <div class="sumline"><span class="muted">Сумма</span><span id="sub">0</span></div>
+    <div class="sumline" style="align-items:center;gap:10px"><span class="muted">Скидка, сум</span><input id="disc" inputmode="numeric" placeholder="0" style="max-width:160px;text-align:right"></div>
+    <div class="sumline total"><span>Итого</span><span id="tot">0</span></div>
+  </div>
+  <div class="seg" id="paymode" style="margin:12px 0">
+    <button class="on" data-m="cash">💵 Оплачено</button><button data-m="debt">📒 В долг</button>
+  </div>
+  <div id="debtbox" style="display:none">
+    <div class="grid g2">
+      <div class="field"><label>Имя клиента</label><input id="cust"></div>
+      <div class="field"><label>Телефон</label><input id="phone" inputmode="tel" placeholder="+998"></div>
+      <div class="field"><label>Сколько дал, сум</label><input id="paid" inputmode="numeric" placeholder="0"></div>
+      <div class="field"><label>Когда отдаст</label><input id="due" type="date"></div>
+    </div>
+    <div class="sumline" style="font-size:17px"><span>Остаётся долг</span><b class="red" id="rest">0</b></div>
+  </div>
+  <button class="btn pri big" id="checkout" style="margin-top:8px">Оформить продажу</button>
+</aside>
+</div>
+
+<a href="#cartbox" class="fab" id="fab">🛒 <span id="fabn">0</span> · <b id="fabt">0</b></a>
+<div class="modal" id="m"><div class="box">
+  <div class="head"><div class="avatar" id="mav"></div><div class="grow"><b id="mname"></b><div class="small muted" id="minfo"></div></div><button class="close" data-close>×</button></div>
+  <div class="body">
+    <label>Единица</label>
+    <div class="unit-btns" id="munits"></div>
+    <div class="grid g2">
+      <div class="field"><label>Количество, <span id="mu"></span></label><input id="mqty" class="big-input" inputmode="decimal" autocomplete="off">
+        <div class="quick" id="qq"></div></div>
+      <div class="field"><label>На сумму, сум</label><input id="mmoney" class="big-input" inputmode="numeric" autocomplete="off">
+        <div class="quick" id="qm"></div></div>
+    </div>
+    <div class="conv" id="mconv">Введите количество или сумму</div>
+    <div class="small red" id="mwarn" style="margin-top:6px"></div>
+    <button class="btn pri big" id="madd" style="margin-top:12px">Добавить в корзину</button>
+  </div>
+</div></div>
+
+<div class="modal" id="done"><div class="box"><div class="body" style="text-align:center">
+  <div style="font-size:54px">✅</div><h2 id="dtitle">Продажа оформлена</h2>
+  <div class="row" style="justify-content:center;margin-top:12px"><a class="btn" id="dlink" href="#">🧾 Чек</a><button class="btn pri" data-close>Новая продажа</button></div>
+</div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+let P=[], cat='', cart=JSON.parse(localStorage.getItem('cart')||'[]'), cur=null, unit=null, last='qty', editIdx=-1, mode='cash';
+const $=id=>document.getElementById(id);
+const PHOTO = p => p.photo ? `<img src="${p.photo}" loading="lazy" alt="">` : esc(p.name[0]||'?').toUpperCase();
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function load(){
+  const r=await fetch('{{ url_for("api_products") }}'); P=await r.json();
+  const cats=[...new Set(P.map(p=>p.category).filter(Boolean))].sort();
+  $('cats').innerHTML=`<span class="chip ${cat?'':'on'}" data-c="">Все</span>`+cats.map(c=>`<span class="chip ${cat===c?'on':''}" data-c="${esc(c)}">${esc(c)}</span>`).join('');
+  $('cats').querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{cat=ch.dataset.c; $('cats').querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===ch)); render();});
+  render(); renderCart();
+}
+function render(){
+  const q=$('q').value.trim().toLowerCase();
+  const list=P.filter(p=>(!cat||p.category===cat)&&(!q||p.name.toLowerCase().includes(q)||p.code.toLowerCase().includes(q)));
+  $('tiles').innerHTML=list.length?list.map(p=>`<div class="tile" data-id="${p.id}"><div class="ph">${PHOTO(p)}</div><div class="info"><b>${esc(p.name)}</b><div class="price">${fmt(p.price)} <span class="small muted">/ ${esc(p.base_unit)}</span></div><div class="st ${p.stock<=0?'low':''}">${fq(p.stock)} ${esc(p.base_unit)}</div></div></div>`).join(''):'<div class="empty">Ничего не найдено</div>';
+  $('tiles').querySelectorAll('.tile').forEach(t=>t.onclick=()=>open(P.find(p=>p.id==t.dataset.id)));
+}
+$('q').oninput=render;
+$('q').onkeydown=e=>{ if(e.key==='Enter'){ const t=$('tiles').querySelector('.tile'); if(t) t.click(); } };
+
+function open(p, item, idx){
+  cur=p; editIdx=idx??-1;
+  $('mav').innerHTML=PHOTO(p); $('mname').textContent=p.name;
+  $('minfo').textContent=`Остаток: ${fq(p.stock)} ${p.base_unit}`;
+  $('munits').innerHTML=p.units.map(u=>`<button data-u="${u.id}">${esc(u.name)} · ${fmt(u.price)}</button>`).join('');
+  $('munits').querySelectorAll('button').forEach(b=>b.onclick=()=>{ const keepBase = baseQty(); setUnit(p.units.find(u=>u.id==b.dataset.u)); if(last==='qty' && keepBase){ $('mqty').value=fq(keepBase/unit.factor); } calc(); });
+  const u = item ? p.units.find(x=>x.id==item.unit_id) : (p.units.find(x=>x.factor==1)||p.units[0]);
+  setUnit(u||p.units[0]);
+  $('mqty').value = item ? fq(item.qty) : ''; $('mmoney').value = item ? fmt(item.amount) : '';
+  last = item&&item.by==='money' ? 'money':'qty';
+  $('madd').textContent = item ? 'Сохранить' : 'Добавить в корзину';
+  calc(); $('m').classList.add('open'); setTimeout(()=>$('mqty').focus(),50);
+}
+function setUnit(u){ unit=u; $('mu').textContent=u.name;
+  $('munits').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.u==u.id));
+  const qs = u.factor<0.01 ? [100,250,500,1000] : [1,2,5,10,20,50];
+  $('qq').innerHTML=qs.map(x=>`<button type="button">${x}</button>`).join('');
+  $('qq').querySelectorAll('button').forEach(b=>b.onclick=()=>{ $('mqty').value=b.textContent; last='qty'; calc(); });
+  $('qm').innerHTML=[10000,50000,100000,500000].map(x=>`<button type="button" data-v="${x}">${fmt(x)}</button>`).join('');
+  $('qm').querySelectorAll('button').forEach(b=>b.onclick=()=>{ $('mmoney').value=fmt(b.dataset.v); last='money'; calc(); });
+}
+function baseQty(){ return unit ? num($('mqty').value)*unit.factor : 0; }
+function calc(){
+  if(!unit) return;
+  let q, m;
+  if(last==='money'){ m=num($('mmoney').value); q = unit.price? m/unit.price : 0; $('mqty').value = q? fq(q):''; }
+  else { q=num($('mqty').value); m=Math.round(q*unit.price); $('mmoney').value = q? fmt(m):''; }
+  const base=q*unit.factor;
+  if(!q){ $('mconv').textContent='Введите количество или сумму'; $('mwarn').textContent=''; return; }
+  const eq = cur.units.filter(u=>u.id!==unit.id).map(u=>{ const v=base/u.factor; return v>=0.001 ? `${fq(v)} ${esc(u.name)}`:null; }).filter(Boolean);
+  $('mconv').innerHTML = `<b style="color:var(--text)">${fq(q)} ${esc(unit.name)}</b> = <b class="gold">${fmt(m)} сум</b>` + (eq.length? `<br>≈ ${eq.join(' · ')}`:'');
+  $('mwarn').textContent = base > cur.stock + 1e-9 ? `Внимание: на складе только ${fq(cur.stock)} ${cur.base_unit}` : '';
+}
+$('mqty').oninput=()=>{last='qty';calc()};
+$('mmoney').oninput=e=>{last='money'; const c=e.target.value.replace(/\D/g,''); e.target.value=c?fmt(c):''; calc()};
+[$('mqty'),$('mmoney')].forEach(el=>el.onkeydown=e=>{ if(e.key==='Enter') $('madd').click(); });
+$('madd').onclick=()=>{
+  const q=num($('mqty').value); if(!q) return;
+  const amount = last==='money'? num($('mmoney').value) : Math.round(q*unit.price);
+  const it={product_id:cur.id,name:cur.name,unit_id:unit.id,unit:unit.name,qty:Math.round(q*1000)/1000,price:unit.price,amount,by:last};
+  if(editIdx>=0) cart[editIdx]=it; else cart.push(it);
+  save(); close(); $('q').value=''; render(); $('q').focus();
+};
+function close(){ document.querySelectorAll('.modal').forEach(m=>m.classList.remove('open')); }
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=close);
+document.querySelectorAll('.modal').forEach(m=>m.onclick=e=>{ if(e.target===m) close(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
+
+function save(){ localStorage.setItem('cart',JSON.stringify(cart)); renderCart(); }
+function totals(){ const sub=cart.reduce((s,i)=>s+i.amount,0); const d=Math.min(num($('disc').value),sub); return {sub,d,tot:sub-d}; }
+function renderCart(){
+  $('cart').innerHTML = cart.length? cart.map((i,k)=>`<div class="ci"><div class="t" data-k="${k}" style="cursor:pointer"><b>${esc(i.name)}</b><span>${fq(i.qty)} ${esc(i.unit)} × ${fmt(i.price)}</span></div><div class="a">${fmt(i.amount)}</div><button class="x" data-x="${k}">×</button></div>`).join('') : '<div class="empty" style="padding:24px">Выберите товары слева</div>';
+  $('cart').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{cart.splice(+b.dataset.x,1);save();});
+  $('cart').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ const i=cart[+b.dataset.k]; const p=P.find(x=>x.id==i.product_id); if(p) open(p,i,+b.dataset.k); });
+  const t=totals(); $('sub').textContent=fmt(t.sub); $('tot').textContent=fmt(t.tot)+' сум';
+  $('rest').textContent=fmt(Math.max(t.tot-num($('paid').value),0))+' сум';
+  $('checkout').disabled=!cart.length;
+  $('fabn').textContent=cart.length; $('fabt').textContent=fmt(t.tot); $('fab').style.visibility=cart.length?'visible':'hidden';
+}
+$('disc').oninput=e=>{ const c=e.target.value.replace(/\D/g,''); e.target.value=c?fmt(c):''; renderCart(); };
+$('paid').oninput=e=>{ const c=e.target.value.replace(/\D/g,''); e.target.value=c?fmt(c):''; renderCart(); };
+$('clear').onclick=()=>{ if(cart.length && confirm('Очистить корзину?')){ cart=[]; $('disc').value=''; save(); } };
+$('paymode').querySelectorAll('button').forEach(b=>b.onclick=()=>{ mode=b.dataset.m; $('paymode').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); $('debtbox').style.display=mode==='debt'?'block':'none'; });
+$('checkout').onclick=async()=>{
+  if(!cart.length) return;
+  const t=totals();
+  const data={items:cart,discount:t.d,debt:mode==='debt',customer:$('cust').value,phone:$('phone').value,paid:num($('paid').value),due_date:$('due').value};
+  if(mode==='debt' && !data.customer && !data.phone){ alert('Укажите имя или телефон должника'); return; }
+  $('checkout').disabled=true;
+  try{
+    const r=await postJSON('{{ url_for("api_sale") }}',data);
+    cart=[]; $('disc').value=''; ['cust','phone','paid','due'].forEach(i=>$(i).value='');
+    save(); $('dlink').href=r.url; $('dtitle').textContent=`Продажа №${r.id} оформлена`; $('done').classList.add('open');
+    $('paymode').querySelector('[data-m=cash]').click(); load();
+  }catch(e){ alert(e.message); }
+  $('checkout').disabled=!cart.length;
+  $('fabn').textContent=cart.length; $('fabt').textContent=fmt(t.tot); $('fab').style.visibility=cart.length?'visible':'hidden';
+};
+load();
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% block title %}Продажа №{{ s.id }}{% endblock %}{% block content %}
+<div class="row noprint" style="margin-bottom:12px"><a href="{{ url_for('sales') }}" class="btn ghost sm">← Продажи</a><span class="grow"></span><button class="btn sm" onclick="print()">🖨 Печать чека</button></div>
+<div class="grid g2" style="align-items:start">
+<div class="card receipt-paper">
+  <div style="text-align:center;margin-bottom:10px"><b style="font-size:18px">FAYZ BARAKA</b><div class="small muted">qurilish mollari</div></div>
+  <div class="row"><b class="grow">Чек №{{ s.id }}</b><span class="muted small">{{ s.created_at|dt }}</span></div>
+  {% if s.canceled %}<div class="flash error" style="margin-top:8px">Продажа отменена</div>{% endif %}
+  <table style="margin-top:8px"><tbody>
+  {% for i in s.items %}<tr><td>{{ i.name }}<div class="small muted">{{ i.qty|qty }} {{ i.unit }} × {{ i.price|money }}</div></td><td class="right nowrap">{{ i.amount|money }}</td></tr>{% endfor %}
+  </tbody></table>
+  <div class="sumline"><span class="muted">Сумма</span><span>{{ s.subtotal|money }}</span></div>
+  {% if s.discount>0 %}<div class="sumline"><span class="muted">Скидка</span><span>−{{ s.discount|money }}</span></div>{% endif %}
+  <div class="sumline total"><span>Итого</span><span>{{ s.total|money }} сум</span></div>
+  <div class="sumline"><span class="muted">Оплачено</span><span>{{ s.paid|money }}</span></div>
+  {% if s.remaining>0 %}<div class="sumline"><span class="red">Долг</span><b class="red">{{ s.remaining|money }}</b></div>{% endif %}
+  {% if s.customer or s.phone %}<div class="small muted" style="margin-top:8px">Клиент: {{ s.customer }} {{ s.phone }}{% if s.due_date %} · срок {{ s.due_date|d }}{% endif %}</div>{% endif %}
+  <div style="text-align:center;margin-top:12px" class="small muted">Rahmat! Спасибо за покупку!</div>
+</div>
+<div class="noprint">
+  {% if s.is_debt %}
+  <div class="card">
+    <h2>📒 Долг</h2>
+    {% if s.remaining>0 %}
+    <form method="post" action="{{ url_for('sale_pay', sid=s.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="grid g2">
+        <div class="field"><label>Принять оплату, сум</label><input name="amount" inputmode="numeric" value="{{ s.remaining|money|replace(' ','') }}"></div>
+        <div class="field"><label>Новый срок (если перенёс)</label><input name="due_date" type="date"></div>
+      </div>
+      <button class="btn pri">Принять оплату</button>
+    </form>
+    {% else %}<div class="green">Долг полностью погашен ✅</div>{% endif %}
+    {% if s.payments %}<h2 style="margin-top:16px">История оплат</h2>
+    {% for pm in s.payments %}<div class="sumline"><span class="muted">{{ pm.created_at|dt }} {{ pm.note }}</span><span>{{ pm.amount|money }}</span></div>{% endfor %}{% endif %}
+  </div>
+  {% endif %}
+  {% if not s.canceled %}
+  <form method="post" action="{{ url_for('sale_cancel', sid=s.id) }}" onsubmit="return confirm('Отменить продажу и вернуть товар на склад?')">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger sm">Отменить продажу (возврат)</button></form>
+  {% endif %}
+</div>
+</div>
+{% endblock %}
